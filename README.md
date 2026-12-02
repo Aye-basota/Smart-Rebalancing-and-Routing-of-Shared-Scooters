@@ -1,48 +1,48 @@
-# Перераспределение самокатов
+# Scooter Rebalancing
 
-Программа планирует работу фургонов: где забрать самокаты, где оставить и по каким дорогам ехать. Она читает сценарий из набора хакатона и создаёт готовые маршруты для официального оценщика и визуализатора. Нужен только Python 3; устанавливать библиотеки не требуется.
+This program plans where vans pick up scooters, where they drop them off, and which roads they take. It reads a hackathon case and produces routes that work with the official evaluator and visualizer. It needs Python 3 and no extra packages.
 
-## Быстрый запуск
+## Quick start
 
-В терминале откройте папку проекта и выполните:
+From the project directory, run:
 
 ```bash
 python3 solver.py data/benchmarks_v2/cases/edge_closure_detour.json --output outputs/demo.json
 ```
 
-В терминале появятся результат проверки, общее расстояние, время завершения и число объездов. Для этого примера ожидаются `complete: true`, **4,9 км**, **8 минут** и **1 перестроение**.
+The terminal shows whether the plan is complete, the total distance, the completion time, and the number of reroutes. For this example, expect `complete: true`, **4.9 km**, **8 minutes**, and **1 reroute**.
 
-Программа создаст три файла в `outputs/`:
+The program creates three files in `outputs/`:
 
-- `demo.json` — остановки фургонов и конкретные дороги между ними;
-- `demo.json.reroutes.json` — где и когда пришлось объехать закрытую дорогу;
-- `demo.json.evaluation.json` — подробные поездки, загрузка фургонов и итоговые метрики.
+- `demo.json` — van stops and the exact roads between them;
+- `demo.json.reroutes.json` — where and when a closed road caused a detour;
+- `demo.json.evaluation.json` — detailed trips, van loads, and final metrics.
 
-Если хотите только посмотреть готовый пример без запуска программы, эти три файла уже есть в `examples/`.
+The same three files are available in `examples/` if you want to view a finished run without running the solver.
 
-## Как посмотреть движение на карте
+## Watch the vans on the map
 
-Откройте `data/vizualizator.html` в браузере. В блоке **«1 · Benchmark input»** выберите:
+Open `data/vizualizator.html` in a browser. In **“1 · Benchmark input”**, select:
 
 1. **Case JSON:** `data/benchmarks_v2/cases/edge_closure_detour.json`;
-2. **Solution JSON:** `outputs/demo.json` или `examples/edge_closure_solution.json`;
-3. **Reroute log:** `outputs/demo.json.reroutes.json` или `examples/edge_closure_reroutes.json`.
+2. **Solution JSON:** `outputs/demo.json` or `examples/edge_closure_solution.json`;
+3. **Reroute log:** `outputs/demo.json.reroutes.json` or `examples/edge_closure_reroutes.json`.
 
-Нажмите **▶ Start**. Фургон доедет до перекрёстка, увидит перекрытие и поедет в объезд. Значок **⟳** показывает место перестроения. Внизу визуализатор показывает маршруты и загрузку фургонов.
+Click **▶ Start**. A van drives to a junction, discovers the road closure, and takes a detour. The **⟳** marker shows where it changed its path. The visualizer also shows each route and van load.
 
-## Как это работает
+## How the solver works
 
-1. **Первый план.** Простой жадный метод из официального набора быстро даёт допустимый начальный маршрут. Он нужен как отправная точка.
-2. **Улучшение плана.** Генетический алгоритм создаёт несколько вариантов, переставляет остановки и переносит работу между фургонами. Он сохраняет лучший допустимый вариант. Фургон может забрать самокаты в нескольких местах и затем развезти их по нескольким адресам.
-3. **Дороги.** Алгоритм Дейкстры выбирает путь по графу дорог. Длина дороги и время проезда учитываются отдельно.
-4. **Перекрытие.** Когда дорога закрывается, фургон доезжает до следующего перекрёстка и ищет новый путь. Дополнительный режим `--dynamic-ga` может также улучшить ещё не выполненные остановки, сохраняя уже сделанное.
-5. **Проверка.** Решение проверяется на вместимость фургонов, наличие самокатов, сроки и сохранение общего числа самокатов. Используются независимая проверка и официальный оценщик.
+1. **Make a first plan.** The official greedy method quickly produces a starting route. The genetic algorithm uses it as a seed.
+2. **Improve the stops.** The genetic algorithm tries different stop orders and moves work between vans. It keeps the best valid plan found. A van can pick up scooters at several places before making several deliveries.
+3. **Choose roads.** Dijkstra's algorithm finds paths through the road graph. Road distance and travel time are tracked separately.
+4. **Handle closures.** When a road closes, a van reaches the next junction and finds another path. The optional `--dynamic-ga` mode can also improve stops that have not yet been served, while preserving completed actions.
+5. **Check the result.** The solver checks van capacity, scooter availability, deadlines, and scooter conservation. It uses both its own validator and the official evaluator.
 
-Будущие перекрытия не используются при составлении начального плана. Маршруты не объявляются математически оптимальными: это эвристический поиск.
+The initial plan does not use information about future closures. The solver is a heuristic, so it does not claim that its routes are globally optimal.
 
-## Другие сценарии и проверка
+## Other cases and tests
 
-Для любого файла из `data/benchmarks_v2/cases/` подставьте его путь вместо примера. Для дополнительного генетического перепланирования после перекрытия добавьте `--dynamic-ga`.
+To solve another case, replace the case path in the quick-start command with any JSON file from `data/benchmarks_v2/cases/`. Add `--dynamic-ga` to enable genetic replanning after a closure.
 
 ```bash
 python3 -m unittest discover -s tests -p 'test_*.py' -v
@@ -50,26 +50,26 @@ python3 -m unittest discover -s data/benchmarks_v2 -p 'test_*.py' -v
 python3 -m scripts.benchmark --limit 10
 ```
 
-Последняя команда проверяет первые 10 сценариев; без `--limit 10` проверит весь набор и сохранит отчёт в `outputs/benchmark.json`. Количество оценок и время поиска можно изменить через `--evaluations` и `--seconds`.
+The last command checks the first 10 cases. Remove `--limit 10` to check the full set; the report goes to `outputs/benchmark.json`. Use `--evaluations` and `--seconds` to change the search budget.
 
-## Проверенные результаты
+## Verified results
 
-В `results/full_benchmark_results.json` сохранён полный прогон 991 обычного сценария при лимите 250 оценок на сценарий. Во всех случаях решение полное. Девять контрольных сценариев, включая перекрытия, также пройдены. Средние значения по официальному оценщику:
+`results/full_benchmark_results.json` contains the run on all 991 ordinary cases, with up to 250 fitness evaluations per case. Every solution was complete. The nine control cases, including road closures, also passed. Mean results from the official evaluator:
 
-| Сложность | Сценариев | Наш пробег, км | Время последнего фургона, мин |
+| Difficulty | Cases | Our distance (km) | Last van time (min) |
 |---|---:|---:|---:|
-| Easy | 331 | 10,22 | 17,07 |
-| Medium | 330 | 50,76 | 52,08 |
-| Hard | 330 | 187,21 | 111,54 |
+| Easy | 331 | 10.22 | 17.07 |
+| Medium | 330 | 50.76 | 52.08 |
+| Hard | 330 | 187.21 | 111.54 |
 
-Официальный greedy в тех же сценариях проехал в среднем 18,28 / 70,96 / 213,55 км соответственно. Наш алгоритм сократил пробег в 990 сценариях и сравнялся в одном. Это результаты проверки, а не доказательство глобального оптимума.
+The official greedy baseline traveled 18.28, 70.96, and 213.55 km on average for easy, medium, and hard cases. Our solver reduced distance in 990 cases and tied in one. These measured results do not prove global optimality.
 
-## Структура
+## Project layout
 
-- `solver.py` — финальный решатель и запуск из терминала;
-- `tests/` — тесты решателя;
-- `scripts/benchmark.py` — проверка финального решателя на наборе сценариев;
-- `data/` — официальные сценарии, оценщик, визуализатор и описание задания;
-- `examples/` — готовый пример для карты;
-- `results/` — сохранённый результат полного прогона;
-- `outputs/` — создаётся при запуске и не добавляется в Git.
+- `solver.py` — the solver and command-line entry point;
+- `tests/` — solver tests;
+- `scripts/benchmark.py` — runs the final solver on benchmark cases;
+- `data/` — official cases, evaluator, visualizer, and task description;
+- `examples/` — ready-to-view map example;
+- `results/` — saved full benchmark results;
+- `outputs/` — created when you run the program and ignored by Git.
