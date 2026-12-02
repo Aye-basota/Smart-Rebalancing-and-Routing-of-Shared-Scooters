@@ -291,7 +291,7 @@ def validate_solution(case, solution):
     return distance, makespan
 
 
-def optimize(case, jobs, seed, seconds, generations, population_size, hill, rng,
+def optimize(case, jobs, seed, seconds, generations, population_size, rng,
              evaluation_limit, known_events=None, frozen=None, stall_generations=None):
     capacities = [truck["capacity"] for truck in case["trucks"]]
     planning_case = dict(case, events=known_events or [])
@@ -348,12 +348,6 @@ def optimize(case, jobs, seed, seconds, generations, population_size, hill, rng,
         if child is None:
             continue
         child = mutate(child, jobs, capacities, rng, frozen)
-        if hill and score(child) < score(population[len(population) // 2]):
-            # Spend local-search evaluations only on promising offspring.
-            for _ in range(2):
-                neighbor = mutate(child, jobs, capacities, rng, frozen)
-                if score(neighbor) < score(child):
-                    child = neighbor
         key = tuple(tuple(route) for route in child)
         if key in known:
             continue
@@ -395,7 +389,7 @@ def warm_start_after_events(case, jobs, routes, seed, evaluation_limit):
             continue
         current, stats = optimize(
             case, jobs, current, seconds=0.1, generations=100,
-            population_size=10, hill=False, rng=random.Random(seed + event_index + 1),
+            population_size=10, rng=random.Random(seed + event_index + 1),
             evaluation_limit=min(60, evaluation_limit), known_events=known_events.copy(),
             frozen=frozen)
         total_evaluations += stats["evaluations"]
@@ -404,16 +398,15 @@ def warm_start_after_events(case, jobs, routes, seed, evaluation_limit):
                      "dynamic_reoptimizations": reoptimizations}
 
 
-def solve(case, optimize_routes=True, seconds=2.0, generations=100,
-          population=20, seed=0, hill=False, evaluation_limit=1000,
-          dynamic_ga=False, stall_generations=None):
+def solve(case, seconds=2.0, generations=10000, population=20, seed=0,
+          evaluation_limit=1000, dynamic_ga=False, stall_generations=None):
     validate_case(case)
     jobs, baseline = seed_from_greedy(case)
     search = {"evaluations": 0, "generations": 0, "population": 1}
     candidates = [baseline]
-    if optimize_routes and jobs:
+    if jobs:
         improved, search = optimize(case, jobs, baseline, seconds, generations,
-                                    population, hill, random.Random(seed), evaluation_limit,
+                                    population, random.Random(seed), evaluation_limit,
                                     stall_generations=stall_generations)
         initial_improved = copy_routes(improved)
         if dynamic_ga and case["events"]:
@@ -447,12 +440,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", type=Path, help="v2 benchmark case JSON")
     parser.add_argument("--output", type=Path, required=True, help="solution JSON for the evaluator")
-    parser.add_argument("--no-optimize", action="store_true", help="use the greedy baseline")
-    parser.add_argument("--hill", action="store_true", help="enable bounded hill climbing")
     parser.add_argument("--dynamic-ga", action="store_true",
                         help="warm-start a short genetic search after relevant closures")
     parser.add_argument("--seconds", type=float, default=2.0)
-    parser.add_argument("--generations", type=int, default=100)
+    parser.add_argument("--generations", type=int, default=10000)
     parser.add_argument("--population", type=int, default=20)
     parser.add_argument("--evaluations", type=int, default=1000)
     parser.add_argument("--stall-generations", type=int, help="stop after this many unimproved generations")
@@ -464,10 +455,9 @@ def main():
         parser.error("invalid search budget")
     case = json.loads(args.case.read_text(encoding="utf-8-sig"))
     try:
-        solution, log, result, search = solve(case, not args.no_optimize, args.seconds,
-                                              args.generations, args.population,
-                                              args.seed, args.hill, args.evaluations,
-                                              args.dynamic_ga, args.stall_generations)
+        solution, log, result, search = solve(
+            case, args.seconds, args.generations, args.population, args.seed,
+            args.evaluations, args.dynamic_ga, args.stall_generations)
     except ValueError as exc:
         print(json.dumps({"status": "unresolved", "error": str(exc)}), file=sys.stderr)
         raise SystemExit(2) from exc

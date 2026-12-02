@@ -9,7 +9,7 @@ from data.benchmarks_v2.benchmark import evaluate
 from solver import (Graph, crossover, legal, mutate, optimize, seed_from_greedy,
                     solve, validate_solution)
 
-CASES = Path(__file__).parent / "data" / "benchmarks_v2" / "cases"
+CASES = Path(__file__).resolve().parents[1] / "data" / "benchmarks_v2" / "cases"
 
 
 def load(name):
@@ -91,7 +91,7 @@ class SolverTests(unittest.TestCase):
         jobs, routes = seed_from_greedy(case)
         no_events = dict(case, events=[])
         options = dict(seconds=10, generations=10000, population_size=8,
-                       hill=False, evaluation_limit=30)
+                       evaluation_limit=30)
         first, _ = optimize(case, jobs, routes, rng=random.Random(3), **options)
         second, _ = optimize(no_events, jobs, routes, rng=random.Random(3), **options)
         self.assertEqual(first, second)
